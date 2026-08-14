@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tear Me Open - Broadcast Overlay</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: transparent;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .overlay-container {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 380px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      pointer-events: none;
+    }
+
+    .chat-section {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.85);
+      border-left: 2px solid rgba(254, 33, 100, 0.5);
+      display: flex;
+      flex-direction: column;
+      font-size: 13px;
+    }
+
+    .section-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(254, 33, 100, 0.3);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: rgba(254, 33, 100, 0.8);
+      font-weight: 600;
+    }
+
+    .chat-feed {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 12px;
+      gap: 8px;
+    }
+
+    .chat-message {
+      animation: slideInUp 0.3s ease-out;
+      line-height: 1.3;
+    }
+
+    .chat-message .username {
+      font-weight: 600;
+      margin-right: 4px;
+    }
+
+    .chat-message .text {
+      color: rgba(220, 220, 220, 0.9);
+    }
+
+    .tips-section {
+      flex: 0 0 240px;
+      background: rgba(0, 0, 0, 0.95);
+      border-top: 1px solid rgba(254, 33, 100, 0.3);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .tips-feed {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+
+    .tip-item {
+      animation: slideInRight 0.4s ease-out;
+      background: rgba(254, 33, 100, 0.1);
+      border-left: 3px solid rgba(254, 33, 100, 0.8);
+      padding: 10px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .tip-heart {
+      color: #FF1493;
+      margin-right: 6px;
+      font-weight: bold;
+    }
+
+    .tip-name {
+      color: rgba(254, 33, 100, 0.95);
+      font-weight: 600;
+    }
+
+    .tip-amount {
+      color: #ffd166;
+      font-weight: 700;
+    }
+
+    .tip-recipient {
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .tip-message {
+      color: rgba(200, 200, 200, 0.8);
+      margin-top: 4px;
+      font-style: italic;
+      font-size: 11px;
+    }
+
+    @keyframes slideInRight {
+      from {
+        opacity: 0;
+        transform: translateX(30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes slideInUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .fade-out {
+      animation: fadeOut 0.5s ease-out forwards;
+    }
+
+    @keyframes fadeOut {
+      from {
+        opacity: 1;
+      }
+      to {
+        opacity: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="overlay-container">
+  <div class="chat-section">
+    <div class="section-header">Live Chat</div>
+    <div class="chat-feed" id="chatFeed"></div>
+  </div>
+
+  <div class="tips-section">
+    <div class="section-header">Tips</div>
+    <div class="tips-feed" id="tipsFeed"></div>
+  </div>
+</div>
+
+<script>
+  (function () {
+  const SUPABASE_URL = 'https://ryqvhjxrzogzvvmnobma.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_SgeqL_o31k1b-bSj89HTCw_YEeHgQBC';
+  const SHOW_ID = 'tear-me-open';
+
+  const { createClient } = window.supabase;
+  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const chatFeed = document.getElementById('chatFeed');
+  const tipsFeed = document.getElementById('tipsFeed');
+
+  let chatMessages = [];
+  let tips = [];
+
+  async function fetchInitialData() {
+    try {
+      const { data: chatData } = await supabase
+        .from('chat')
+        .select('*')
+        .eq('show_id', SHOW_ID)
+        .order('timestamp', { ascending: true })
+        .limit(12);
+
+      if (chatData) {
+        chatMessages = chatData;
+        displayChatMessages();
+      }
+
+      const { data: tipsData } = await supabase
+        .from('tips')
+        .select('*')
+        .eq('show_id', SHOW_ID)
+        .order('timestamp', { ascending: true })
+        .limit(10);
+
+      if (tipsData) {
+        tips = tipsData;
+        displayTips();
+      }
+
+      // Subscribe to real-time updates
+      supabase
+        .channel(`chat-${SHOW_ID}`)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat', filter: `show_id=eq.${SHOW_ID}` }, (payload) => {
+          addChatMessage(payload.new);
+        })
+        .subscribe((status) => console.log('[chat] realtime:', status));
+
+      supabase
+        .channel(`tips-${SHOW_ID}`)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tips', filter: `show_id=eq.${SHOW_ID}` }, (payload) => {
+          addTip(payload.new);
+        })
+        .subscribe((status) => console.log('[tips] realtime:', status));
+    } catch (err) {
+      console.error('Error:', err);
+    }
+  }
+
+  function displayChatMessages() {
+    chatFeed.innerHTML = '';
+    chatMessages.slice(-12).forEach((msg) => {
+      const div = document.createElement('div');
+      div.className = 'chat-message';
+      const colors = ['rgba(150, 150, 255, 0.95)', 'rgba(255, 100, 150, 0.95)', 'rgba(254, 33, 100, 0.95)', 'rgba(100, 200, 150, 0.95)'];
+      const color = colors[msg.username.length % colors.length];
+      div.innerHTML = `<span class="username" style="color: ${color};">${msg.username}</span><span class="text">${escapeHtml(msg.message)}</span>`;
+      chatFeed.appendChild(div);
+    });
+  }
+
+  function displayTips() {
+    tipsFeed.innerHTML = '';
+    tips.slice(-6).forEach((tip) => {
+      const div = document.createElement('div');
+      div.className = 'tip-item';
+      div.innerHTML = `<div><span class="tip-heart">💝</span><span class="tip-name">${escapeHtml(tip.tipper_name)}</span><span> tipped </span><span class="tip-amount">$${parseFloat(tip.amount).toFixed(2)}</span><span> for </span><span class="tip-recipient">${escapeHtml(tip.recipient_name)}</span></div>${tip.message ? `<div class="tip-message">"${escapeHtml(tip.message)}"</div>` : ''}`;
+      tipsFeed.appendChild(div);
+      setTimeout(() => {
+        if (div.parentNode === tipsFeed) {
+          div.classList.add('fade-out');
+          setTimeout(() => div.remove(), 500);
+        }
+      }, 10000);
+    });
+  }
+
+  function addChatMessage(msg) {
+    if (msg.id && chatMessages.some((m) => m.id === msg.id)) return;
+    chatMessages.push(msg);
+    if (chatMessages.length > 12) chatMessages.shift();
+    displayChatMessages();
+  }
+
+  function addTip(tip) {
+    if (tip.id && tips.some((t) => t.id === tip.id)) return;
+    tips.push(tip);
+    if (tips.length > 6) tips.shift();
+    displayTips();
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  fetchInitialData();
+  })();
+</script>
+
+</body>
+</html>

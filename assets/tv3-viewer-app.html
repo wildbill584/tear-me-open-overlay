@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TV3 &middot; Tear Me Open</title>
+  <link rel="icon" href="../threee-tv-site/favicon.ico" sizes="any">
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --pink: #fe2164;
+      --green: #35d07f;
+      --gold: #ffd166;
+      --blue: #5aa9ff;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      background: #000;
+      color: #fff;
+      font-family: var(--font);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ---------- Fullscreen live video ---------- */
+    .video-wrap { position: fixed; inset: 0; background: #000; }
+    .video-wrap video { width: 100%; height: 100%; object-fit: cover; background: #000; }
+
+    .loader {
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      animation: loaderPulse 1.4s ease-in-out infinite;
+    }
+    .loader img { width: min(28vw, 220px); height: auto; display: block; filter: drop-shadow(0 2px 14px rgba(0,0,0,0.8)); }
+    .loader.hidden { display: none; }
+    @keyframes loaderPulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.9; } }
+
+    .mute-btn {
+      position: fixed;
+      bottom: 28px; right: 28px;
+      z-index: 20;
+      display: flex; align-items: center; justify-content: center;
+      width: 48px; height: 48px;
+      border: none; border-radius: 50%;
+      background: rgba(0, 0, 0, 0.5);
+      color: #fff; cursor: pointer;
+      -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+      filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.6));
+      transition: background 0.2s ease, transform 0.15s ease, opacity 0.4s ease;
+    }
+    .mute-btn:hover { background: rgba(0, 0, 0, 0.7); transform: scale(1.05); }
+    .mute-btn svg { width: 24px; height: 24px; fill: currentColor; stroke: currentColor; stroke-width: 2; }
+    .mute-btn .icon-muted { display: none; }
+    .mute-btn.is-muted .icon-unmuted { display: none; }
+    .mute-btn.is-muted .icon-muted { display: block; }
+
+    /* ---------- Bottom-left chat + tips overlay ---------- */
+    .overlay {
+      position: fixed;
+      left: 2vw;
+      bottom: 3.5vh;
+      z-index: 10;
+      width: clamp(320px, 26vw, 480px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      pointer-events: none;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+    }
+
+    .chat-panel {
+      background: rgba(12, 12, 14, 0.72);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 4px 18px;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+    }
+    .chat-panel:empty { display: none; }
+
+    .chat-msg {
+      padding: 13px 0;
+      animation: rise 0.3s ease-out;
+    }
+    .chat-msg + .chat-msg { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+
+    .chat-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 3px;
+    }
+    .chat-name {
+      font-weight: 800;
+      font-size: 15px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .chat-time {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.5);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+    .chat-text {
+      font-size: 17px;
+      line-height: 1.3;
+      color: rgba(255, 255, 255, 0.95);
+    }
+
+    .tip-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      background: rgba(12, 12, 14, 0.72);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+      animation: pop 0.35s ease-out;
+    }
+    .tip-card.hidden { display: none; }
+    .tip-heart {
+      flex: 0 0 auto;
+      font-size: 26px;
+      line-height: 1;
+      color: var(--pink);
+      margin-top: 1px;
+    }
+    .tip-body { min-width: 0; }
+    .tip-line { font-size: 18px; line-height: 1.25; }
+    .tip-tipper { color: var(--pink); font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; }
+    .tip-verb { color: #fff; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+    .tip-recipient { color: #fff; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; }
+    .tip-amount { color: var(--green); font-weight: 800; }
+    .tip-note { margin-top: 5px; font-size: 15px; font-style: italic; color: rgba(255, 255, 255, 0.7); line-height: 1.3; }
+
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  </style>
+</head>
+<body>
+  <div class="video-wrap">
+    <video id="video" autoplay muted playsinline></video>
+  </div>
+  <div class="loader" id="loader"><img src="tv3-logo.png" alt=""></div>
+
+  <button class="mute-btn is-muted" id="muteBtn" type="button" aria-label="Unmute" aria-pressed="true">
+    <svg class="icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M23 9l-6 6M17 9l6 6" stroke-linecap="round"/></svg>
+    <svg class="icon-unmuted" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14" fill="none" stroke-linecap="round"/></svg>
+  </button>
+
+  <div class="overlay">
+    <div class="chat-panel" id="chatPanel"></div>
+    <div class="tip-card hidden" id="tipCard">
+      <div class="tip-heart">♥</div>
+      <div class="tip-body">
+        <div class="tip-line" id="tipLine"></div>
+        <div class="tip-note" id="tipNote"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    // ---------- Config ----------
+    const STREAM_URL = 'https://cdn.threee.tv/hls/stream.m3u8';
+    const SUPABASE_URL = 'https://ryqvhjxrzogzvvmnobma.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_SgeqL_o31k1b-bSj89HTCw_YEeHgQBC';
+    const SHOW_ID = 'tear-me-open';
+    const MAX_CHAT = 3;          // messages shown at once
+    const TIP_VISIBLE_MS = 20000; // how long a tip card stays up
+
+    // ---------- Live video (HLS) ----------
+    const video = document.getElementById('video');
+    const loader = document.getElementById('loader');
+    const muteBtn = document.getElementById('muteBtn');
+    const showLoader = () => loader.classList.remove('hidden');
+    const hideLoader = () => loader.classList.add('hidden');
+
+    if (window.Hls && window.Hls.isSupported()) {
+      const hls = new window.Hls();
+      hls.loadSource(STREAM_URL);
+      hls.attachMedia(video);
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = STREAM_URL;
+    }
+    video.addEventListener('playing', hideLoader);
+    video.addEventListener('canplay', hideLoader);
+    video.addEventListener('waiting', showLoader);
+    video.addEventListener('stalled', showLoader);
+    video.addEventListener('error', showLoader);
+    video.addEventListener('pause', () => { video.play().catch(() => {}); });
+
+    const syncMute = () => {
+      muteBtn.classList.toggle('is-muted', video.muted);
+      muteBtn.setAttribute('aria-pressed', String(video.muted));
+      muteBtn.setAttribute('aria-label', video.muted ? 'Unmute' : 'Mute');
+    };
+    muteBtn.addEventListener('click', () => { video.muted = !video.muted; syncMute(); });
+    video.addEventListener('volumechange', syncMute);
+    syncMute();
+
+    // ---------- Supabase realtime ----------
+    const { createClient } = window.supabase;
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const chatPanel = document.getElementById('chatPanel');
+    const tipCard = document.getElementById('tipCard');
+    const tipLine = document.getElementById('tipLine');
+    const tipNote = document.getElementById('tipNote');
+
+    const seenChat = new Set(), seenTips = new Set();
+    let chatMessages = [];
+    let tipTimer = null;
+
+    function escapeHtml(t) {
+      const d = document.createElement('div');
+      d.textContent = t == null ? '' : String(t);
+      return d.innerHTML;
+    }
+    const nameColors = ['var(--pink)', 'var(--blue)', 'var(--gold)', 'var(--green)', '#c792ff'];
+    const colorFor = (name) => nameColors[(name || '').length % nameColors.length];
+
+    function fmtTime(ts) {
+      const d = ts ? new Date(ts) : new Date();
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    }
+
+    function renderChat() {
+      chatPanel.innerHTML = '';
+      chatMessages.slice(-MAX_CHAT).forEach((m) => {
+        const div = document.createElement('div');
+        div.className = 'chat-msg';
+        div.innerHTML =
+          `<div class="chat-top"><span class="chat-name" style="color:${colorFor(m.username)}">${escapeHtml(m.username || 'Guest')}</span>` +
+          `<span class="chat-time">${escapeHtml(fmtTime(m.timestamp))}</span></div>` +
+          `<div class="chat-text">${escapeHtml(m.message)}</div>`;
+        chatPanel.appendChild(div);
+      });
+    }
+
+    function addChat(m) {
+      if (m.id) { if (seenChat.has(m.id)) return; seenChat.add(m.id); }
+      chatMessages.push(m);
+      if (chatMessages.length > MAX_CHAT) chatMessages = chatMessages.slice(-MAX_CHAT);
+      renderChat();
+    }
+
+    function showTip(tip) {
+      if (tip.id) { if (seenTips.has(tip.id)) return; seenTips.add(tip.id); }
+      const amt = parseFloat(tip.amount || 0).toFixed(2).replace(/\.00$/, '');
+      tipLine.innerHTML =
+        `<span class="tip-tipper">${escapeHtml(tip.tipper_name || 'Someone')}</span> ` +
+        `<span class="tip-verb">tipped</span> ` +
+        `<span class="tip-recipient">${escapeHtml(tip.recipient_name || 'the show')}</span> ` +
+        `<span class="tip-amount">$${amt}</span>`;
+      if (tip.message) {
+        tipNote.textContent = `“${tip.message}”`;
+        tipNote.style.display = '';
+      } else {
+        tipNote.style.display = 'none';
+      }
+      tipCard.classList.remove('hidden');
+      // restart the pop animation
+      tipCard.style.animation = 'none';
+      void tipCard.offsetWidth;
+      tipCard.style.animation = '';
+      clearTimeout(tipTimer);
+      tipTimer = setTimeout(() => tipCard.classList.add('hidden'), TIP_VISIBLE_MS);
+    }
+
+    async function init() {
+      try {
+        const { data: chatData } = await supabase
+          .from('chat').select('*').eq('show_id', SHOW_ID)
+          .order('timestamp', { ascending: true }).limit(MAX_CHAT);
+        (chatData || []).forEach(addChat);
+
+        const { data: tipsData } = await supabase
+          .from('tips').select('*').eq('show_id', SHOW_ID)
+          .order('timestamp', { ascending: false }).limit(1);
+        if (tipsData && tipsData[0]) showTip(tipsData[0]);
+      } catch (err) {
+        console.error('Initial load failed:', err);
+      }
+
+      supabase.channel(`v-chat-${SHOW_ID}`)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat', filter: `show_id=eq.${SHOW_ID}` },
+          (p) => addChat(p.new))
+        .subscribe();
+
+      supabase.channel(`v-tips-${SHOW_ID}`)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tips', filter: `show_id=eq.${SHOW_ID}` },
+          (p) => showTip(p.new))
+        .subscribe();
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>
