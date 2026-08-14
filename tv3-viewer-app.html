@@ -4,17 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>TV3 &middot; Tear Me Open</title>
+  <link rel="icon" href="threee-tv-site/favicon.ico" sizes="any">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
-      --gold: #d4af37;
-      --gold-soft: rgba(212, 175, 55, 0.85);
-      --pink: #ff1493;
-      --bg: #0a0a0c;
-      --panel: rgba(255, 255, 255, 0.04);
-      --panel-border: rgba(212, 175, 55, 0.25);
-      --text: #ececec;
-      --muted: rgba(200, 200, 200, 0.55);
+      --pink: #fe2164;
+      --gold: #ffd166;
+      --bg: #000;
+      --text: #fff;
+      --card: rgba(255, 255, 255, 0.04);
+      --card-border: rgba(255, 255, 255, 0.12);
+      --muted: rgba(255, 255, 255, 0.55);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     }
 
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -23,7 +24,7 @@
       height: 100%;
       background: var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-family: var(--font);
       -webkit-font-smoothing: antialiased;
     }
 
@@ -34,96 +35,86 @@
       margin: 0 auto;
       height: 100dvh;
       overflow: hidden;
-      background:
-        radial-gradient(1200px 400px at 50% -10%, rgba(212, 175, 55, 0.08), transparent),
-        var(--bg);
     }
 
     header {
       padding: 14px 18px 12px;
-      border-bottom: 1px solid var(--panel-border);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
     }
 
-    .brand { display: flex; align-items: baseline; gap: 8px; }
-    .brand .logo {
-      font-weight: 800;
-      letter-spacing: 1px;
-      font-size: 18px;
-      color: var(--gold);
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand img {
+      height: 26px;
+      width: auto;
+      display: block;
+      filter: drop-shadow(0 1px 8px rgba(0, 0, 0, 0.7));
     }
     .brand .show {
       font-size: 12px;
       text-transform: uppercase;
-      letter-spacing: 1.2px;
+      letter-spacing: 0.08em;
       color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .status {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 6px;
       font-size: 11px;
+      font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.8px;
+      letter-spacing: 0.05em;
       color: var(--muted);
+      flex: 0 0 auto;
     }
-    .dot {
-      width: 8px; height: 8px; border-radius: 50%;
-      background: #666;
-      box-shadow: 0 0 0 0 rgba(0,0,0,0);
-      transition: background 0.3s;
-    }
-    .dot.live { background: #35d07f; animation: pulse 2s infinite; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #666; }
+    .dot.live { background: var(--pink); animation: pulse 1.4s ease-in-out infinite; }
     .dot.error { background: #ff4d4d; }
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(53, 208, 127, 0.5); }
-      70% { box-shadow: 0 0 0 8px rgba(53, 208, 127, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(53, 208, 127, 0); }
-    }
+    .status.live { color: var(--pink); }
+    @keyframes pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
 
-    .tabs {
-      display: flex;
-      border-bottom: 1px solid var(--panel-border);
-    }
+    .tabs { display: flex; gap: 8px; padding: 0 14px 12px; }
     .tab {
       flex: 1;
-      padding: 12px;
+      padding: 10px;
       text-align: center;
       font-size: 12px;
+      font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 1px;
+      letter-spacing: 0.06em;
       color: var(--muted);
-      background: none;
-      border: none;
-      border-bottom: 2px solid transparent;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 999px;
       cursor: pointer;
-      font-weight: 600;
     }
-    .tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+    .tab.active {
+      color: #fff;
+      background: rgba(254, 33, 100, 0.14);
+      border-color: rgba(254, 33, 100, 0.5);
+      box-shadow: 0 0 0 1px rgba(254, 33, 100, 0.4) inset;
+    }
 
     main { flex: 1; position: relative; overflow: hidden; }
-    .view {
-      position: absolute;
-      inset: 0;
-      display: none;
-      flex-direction: column;
-    }
+    .view { position: absolute; inset: 0; display: none; flex-direction: column; }
     .view.active { display: flex; }
 
     .feed {
       flex: 1;
       overflow-y: auto;
-      padding: 14px;
+      padding: 8px 14px 14px;
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
     .feed::-webkit-scrollbar { width: 6px; }
-    .feed::-webkit-scrollbar-thumb { background: rgba(212,175,55,0.25); border-radius: 3px; }
+    .feed::-webkit-scrollbar-thumb { background: rgba(254, 33, 100, 0.35); border-radius: 3px; }
 
     .empty {
       margin: auto;
@@ -133,62 +124,57 @@
       padding: 24px;
     }
 
-    .msg { line-height: 1.35; font-size: 14px; animation: slideUp 0.25s ease-out; }
+    .msg { line-height: 1.4; font-size: 14px; animation: rise 0.25s ease-out; }
     .msg .username { font-weight: 700; margin-right: 6px; }
-    .msg .text { color: rgba(230,230,230,0.92); }
+    .msg .text { color: rgba(255, 255, 255, 0.9); }
 
     .tip {
-      animation: slideUp 0.3s ease-out;
-      background: rgba(212, 175, 55, 0.08);
-      border-left: 3px solid var(--gold-soft);
+      animation: rise 0.3s ease-out;
+      background: rgba(254, 33, 100, 0.1);
+      border: 1px solid rgba(254, 33, 100, 0.28);
       padding: 11px 13px;
-      border-radius: 6px;
+      border-radius: 12px;
       font-size: 13.5px;
       line-height: 1.45;
     }
-    .tip .heart { color: var(--pink); margin-right: 6px; }
-    .tip .name { color: var(--gold); font-weight: 700; }
+    .tip .heart { margin-right: 6px; }
+    .tip .name { color: var(--pink); font-weight: 700; }
     .tip .amount { color: var(--gold); font-weight: 800; }
     .tip .recipient { color: #fff; font-weight: 700; }
     .tip .note { color: var(--muted); font-style: italic; margin-top: 4px; font-size: 12.5px; }
 
-    @keyframes slideUp {
+    @keyframes rise {
       from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
     .composer {
-      border-top: 1px solid var(--panel-border);
       padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
-      background: rgba(0,0,0,0.4);
+      background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.6) 40%);
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
 
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
     label {
       font-size: 10px;
       text-transform: uppercase;
-      letter-spacing: 1px;
+      letter-spacing: 0.08em;
       color: var(--muted);
     }
-    input, textarea, select {
+    input, textarea {
       width: 100%;
-      background: var(--panel);
-      border: 1px solid var(--panel-border);
-      border-radius: 8px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
       color: var(--text);
       font-size: 15px;
-      padding: 11px 12px;
+      padding: 11px 13px;
       font-family: inherit;
       outline: none;
     }
-    input:focus, textarea:focus, select:focus { border-color: var(--gold); }
+    input:focus, textarea:focus { border-color: var(--pink); }
     textarea { resize: none; min-height: 44px; }
 
     .row { display: flex; gap: 10px; }
@@ -201,29 +187,37 @@
     .amount-btn {
       flex: 1;
       padding: 10px;
-      background: var(--panel);
-      border: 1px solid var(--panel-border);
-      border-radius: 8px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
       color: var(--text);
       font-weight: 700;
       cursor: pointer;
       font-size: 14px;
     }
-    .amount-btn.sel { background: rgba(212,175,55,0.18); border-color: var(--gold); color: var(--gold); }
+    .amount-btn.sel {
+      background: rgba(254, 33, 100, 0.16);
+      border-color: rgba(254, 33, 100, 0.6);
+      color: #fff;
+    }
 
     button.send {
-      background: linear-gradient(135deg, var(--gold), #b8912f);
-      color: #1a1400;
+      background: var(--pink);
+      color: #fff;
       border: none;
-      border-radius: 8px;
+      border-radius: 999px;
       font-weight: 800;
       font-size: 15px;
-      padding: 13px;
+      padding: 13px 18px;
       cursor: pointer;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.01em;
+      box-shadow: 0 10px 26px rgba(254, 33, 100, 0.4);
+      transition: transform 0.15s ease, filter 0.15s ease;
     }
-    button.send:disabled { opacity: 0.5; cursor: not-allowed; }
-    button.tip-send { background: linear-gradient(135deg, var(--pink), #c40f74); color: #fff; }
+    button.send:hover { transform: translateY(-1px); filter: brightness(1.06); }
+    button.send:active { transform: translateY(0); }
+    button.send:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; transform: none; }
+    .chat-input-row button.send { flex: 0 0 auto; padding: 13px 20px; }
 
     .hint { font-size: 11px; color: var(--muted); text-align: center; }
     .toast {
@@ -231,8 +225,8 @@
       bottom: 24px;
       left: 50%;
       transform: translateX(-50%) translateY(20px);
-      background: rgba(20,20,24,0.96);
-      border: 1px solid var(--panel-border);
+      background: rgba(20, 20, 22, 0.96);
+      border: 1px solid var(--card-border);
       color: var(--text);
       padding: 10px 18px;
       border-radius: 999px;
@@ -248,10 +242,10 @@
 <body>
   <header>
     <div class="brand">
-      <span class="logo">TV3</span>
+      <img src="assets/tv3-logo.png" alt="TV3">
       <span class="show">Tear Me Open</span>
     </div>
-    <div class="status">
+    <div class="status" id="status">
       <span class="dot" id="statusDot"></span>
       <span id="statusText">Connecting</span>
     </div>
@@ -283,7 +277,7 @@
     <!-- TIPS -->
     <section class="view" id="view-tips">
       <div class="feed" id="tipsFeed">
-        <div class="empty" id="tipsEmpty">No tips yet — be the first 💝</div>
+        <div class="empty" id="tipsEmpty">No tips yet — be the first 💸</div>
       </div>
       <div class="composer">
         <div class="row">
@@ -309,7 +303,7 @@
           <label for="tipMessage">Message (optional)</label>
           <textarea id="tipMessage" maxlength="140" placeholder="Add a note…"></textarea>
         </div>
-        <button class="send tip-send" id="tipSend">Send Tip 💝</button>
+        <button class="send" id="tipSend">Send Tip</button>
         <div class="hint">Demo app — no real payment is processed.</div>
       </div>
     </section>
@@ -328,7 +322,7 @@
 
     const $ = (id) => document.getElementById(id);
     const chatFeed = $('chatFeed'), tipsFeed = $('tipsFeed');
-    const statusDot = $('statusDot'), statusText = $('statusText');
+    const statusDot = $('statusDot'), statusText = $('statusText'), statusEl = $('status');
 
     const seenChat = new Set(), seenTips = new Set();
     let connectedChannels = 0;
@@ -339,7 +333,7 @@
       d.textContent = t == null ? '' : String(t);
       return d.innerHTML;
     }
-    const colors = ['#9696ff', '#ff6496', '#d4af37', '#64c896'];
+    const colors = ['#fe2164', '#ffd166', '#8ab4ff', '#5ad19a', '#c792ff'];
     const colorFor = (name) => colors[(name || '').length % colors.length];
 
     function toast(msg) {
@@ -351,13 +345,13 @@
     }
 
     function setStatus(state) {
-      if (state === 'live') { statusDot.className = 'dot live'; statusText.textContent = 'Live'; }
-      else if (state === 'error') { statusDot.className = 'dot error'; statusText.textContent = 'Offline'; }
-      else { statusDot.className = 'dot'; statusText.textContent = 'Connecting'; }
+      if (state === 'live') { statusDot.className = 'dot live'; statusEl.classList.add('live'); statusText.textContent = 'Live'; }
+      else if (state === 'error') { statusDot.className = 'dot error'; statusEl.classList.remove('live'); statusText.textContent = 'Offline'; }
+      else { statusDot.className = 'dot'; statusEl.classList.remove('live'); statusText.textContent = 'Connecting'; }
     }
 
     // ---------- render ----------
-    function renderChat(msg, prepend) {
+    function renderChat(msg) {
       $('chatEmpty')?.remove();
       const div = document.createElement('div');
       div.className = 'msg';
@@ -372,7 +366,7 @@
       div.className = 'tip';
       const amt = parseFloat(tip.amount || 0).toFixed(2);
       div.innerHTML =
-        `<div><span class="heart">💝</span><span class="name">${escapeHtml(tip.tipper_name || 'Someone')}</span> tipped <span class="amount">$${amt}</span> for <span class="recipient">${escapeHtml(tip.recipient_name || 'the show')}</span></div>` +
+        `<div><span class="heart">💸</span><span class="name">${escapeHtml(tip.tipper_name || 'Someone')}</span> tipped <span class="amount">$${amt}</span> for <span class="recipient">${escapeHtml(tip.recipient_name || 'the show')}</span></div>` +
         (tip.message ? `<div class="note">“${escapeHtml(tip.message)}”</div>` : '');
       tipsFeed.insertBefore(div, tipsFeed.firstChild);
     }
@@ -447,7 +441,7 @@
       btn.disabled = false;
       if (error) { console.error(error); toast('Could not send tip'); return; }
       $('tipMessage').value = '';
-      toast(`Sent $${amount.toFixed(2)} to ${recipient} 💝`);
+      toast(`Sent $${amount.toFixed(2)} to ${recipient} 💸`);
     }
 
     // ---------- UI wiring ----------
