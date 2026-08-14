@@ -182,6 +182,7 @@
 </div>
 
 <script>
+  (function () {
   const SUPABASE_URL = 'https://ryqvhjxrzogzvvmnobma.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_SgeqL_o31k1b-bSj89HTCw_YEeHgQBC';
   const SHOW_ID = 'tear-me-open';
@@ -227,14 +228,14 @@
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat', filter: `show_id=eq.${SHOW_ID}` }, (payload) => {
           addChatMessage(payload.new);
         })
-        .subscribe();
+        .subscribe((status) => console.log('[chat] realtime:', status));
 
       supabase
         .channel(`tips-${SHOW_ID}`)
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tips', filter: `show_id=eq.${SHOW_ID}` }, (payload) => {
           addTip(payload.new);
         })
-        .subscribe();
+        .subscribe((status) => console.log('[tips] realtime:', status));
     } catch (err) {
       console.error('Error:', err);
     }
@@ -269,12 +270,14 @@
   }
 
   function addChatMessage(msg) {
+    if (msg.id && chatMessages.some((m) => m.id === msg.id)) return;
     chatMessages.push(msg);
     if (chatMessages.length > 12) chatMessages.shift();
     displayChatMessages();
   }
 
   function addTip(tip) {
+    if (tip.id && tips.some((t) => t.id === tip.id)) return;
     tips.push(tip);
     if (tips.length > 6) tips.shift();
     displayTips();
@@ -287,6 +290,7 @@
   }
 
   fetchInitialData();
+  })();
 </script>
 
 </body>
