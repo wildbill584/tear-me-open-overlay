@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TMO Ecamm Widget</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root { --pink: #fe2164; --green: #35d07f; --gold: #ffd166; --blue: #5aa9ff; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color: #fff; }
+    .stage { position: fixed; inset: 0; }
+    .hidden { display: none !important; }
+
+    /* Bottom-left live chat + latest tip (idle / chat modes) */
+    .bl { position: fixed; left: 40px; bottom: 44px; width: 460px; display: flex; flex-direction: column; gap: 14px;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.55); }
+    .chat-panel { background: rgba(12,12,14,0.72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 4px 18px; box-shadow: 0 12px 34px rgba(0,0,0,0.45); }
+    .chat-panel:empty { display: none; }
+    .cm { padding: 12px 0; animation: rise .3s ease-out; }
+    .cm + .cm { border-top: 1px solid rgba(255,255,255,0.08); }
+    .cm-top { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 3px; }
+    .cm-name { font-weight: 800; font-size: 15px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .cm-time { font-size: 13px; color: rgba(255,255,255,0.5); }
+    .cm-text { font-size: 17px; line-height: 1.3; }
+
+    .tip-card { display: flex; gap: 14px; align-items: flex-start; background: rgba(12,12,14,0.72);
+      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px; padding: 16px 18px; box-shadow: 0 12px 34px rgba(0,0,0,0.45); animation: pop .35s ease-out; }
+    .tip-heart { color: var(--pink); font-size: 26px; line-height: 1; }
+    .tip-line { font-size: 18px; line-height: 1.25; }
+    .tp { color: var(--pink); font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; }
+    .tv { color: #fff; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+    .tr { color: #fff; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; }
+    .ta { color: var(--green); font-weight: 800; }
+    .tn { margin-top: 5px; font-size: 15px; font-style: italic; color: rgba(255,255,255,0.7); }
+
+    /* Featured lower-third (tip / voicemail / lower_third modes) */
+    .feature { position: fixed; left: 40px; right: 40px; bottom: 48px; display: flex; justify-content: center; }
+    .feature-card { min-width: 520px; max-width: 900px; background: rgba(10,10,12,0.82);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 20px 60px rgba(0,0,0,0.55);
+      padding: 22px 28px; animation: pop .4s ease-out; }
+    .feature-kicker { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.14em;
+      color: var(--pink); margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+    .feature-kicker .k-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pink); animation: pulse 1.4s ease-in-out infinite; }
+    .feature-title { font-size: 30px; font-weight: 800; line-height: 1.1; }
+    .feature-title .amt { color: var(--green); }
+    .feature-body { margin-top: 8px; font-size: 20px; line-height: 1.35; color: rgba(255,255,255,0.92); }
+    .feature-sub { margin-top: 6px; font-size: 14px; color: rgba(255,255,255,0.6); }
+    .feature-kicker.gold { color: var(--gold); } .feature-kicker.gold .k-dot { background: var(--gold); }
+    .feature-kicker.blue { color: var(--blue); } .feature-kicker.blue .k-dot { background: var(--blue); }
+
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes pulse { 0%,100% { opacity: 0.4; } 50% { opacity: 1; } }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="bl" id="blView">
+      <div class="chat-panel" id="chatPanel"></div>
+      <div class="tip-card hidden" id="latestTip">
+        <div class="tip-heart">♥</div>
+        <div>
+          <div class="tip-line" id="latestTipLine"></div>
+          <div class="tn" id="latestTipNote"></div>
+        </div>
+      </div>
+    </div>
+    <div class="feature hidden" id="featureView">
+      <div class="feature-card">
+        <div class="feature-kicker" id="fKicker"><span class="k-dot"></span><span id="fKickerText">Featured</span></div>
+        <div class="feature-title" id="fTitle"></div>
+        <div class="feature-body" id="fBody"></div>
+        <div class="feature-sub" id="fSub"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    const SUPABASE_URL = 'https://ryqvhjxrzogzvvmnobma.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_SgeqL_o31k1b-bSj89HTCw_YEeHgQBC';
+    const SHOW_ID = 'tear-me-open';
+    const MAX_CHAT = 3;
+
+    const { createClient } = window.supabase;
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const $ = (id) => document.getElementById(id);
+
+    const esc = (t) => { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };
+    const colors = ['var(--pink)', 'var(--blue)', 'var(--gold)', 'var(--green)', '#c792ff'];
+    const colorFor = (n) => colors[(n || '').length % colors.length];
+    const fmtTime = (ts) => { const d = ts ? new Date(ts) : new Date(); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+    const money = (a) => '$' + parseFloat(a || 0).toFixed(2);
+
+    let chat = [];       // visible (not hidden), newest last
+    let latestTip = null;
+    let widget = { mode: 'idle', payload: null };
+
+    // ---- chat feed ----
+    function renderChat() {
+      const el = $('chatPanel');
+      el.innerHTML = '';
+      chat.slice(-MAX_CHAT).forEach((m) => {
+        const d = document.createElement('div');
+        d.className = 'cm';
+        d.innerHTML = `<div class="cm-top"><span class="cm-name" style="color:${colorFor(m.username)}">${esc(m.username || 'Guest')}</span>`
+          + `<span class="cm-time">${esc(fmtTime(m.timestamp))}</span></div><div class="cm-text">${esc(m.message)}</div>`;
+        el.appendChild(d);
+      });
+    }
+    function applyChat(row, evt) {
+      if (evt === 'DELETE') { chat = chat.filter((m) => m.id !== row.id); renderChat(); return; }
+      const visible = !row.hidden;
+      const i = chat.findIndex((m) => m.id === row.id);
+      if (!visible) { if (i >= 0) { chat.splice(i, 1); renderChat(); } return; }
+      if (i >= 0) chat[i] = row; else chat.push(row);
+      chat = chat.slice(-MAX_CHAT);
+      renderChat();
+    }
+
+    function renderLatestTip() {
+      if (!latestTip) { $('latestTip').classList.add('hidden'); return; }
+      $('latestTipLine').innerHTML = `<span class="tp">${esc(latestTip.tipper_name || 'Someone')}</span> `
+        + `<span class="tv">tipped</span> <span class="tr">${esc(latestTip.recipient_name || 'the show')}</span> `
+        + `<span class="ta">${money(latestTip.amount)}</span>`;
+      const note = $('latestTipNote');
+      if (latestTip.message) { note.textContent = '“' + latestTip.message + '”'; note.style.display = ''; } else { note.style.display = 'none'; }
+      $('latestTip').classList.remove('hidden');
+    }
+
+    // ---- on-air mode ----
+    function renderMode() {
+      const bl = $('blView'), fv = $('featureView');
+      const m = widget.mode, p = widget.payload || {};
+      if (m === 'tip') {
+        showFeature('', 'Tip', `<span class="tp">${esc(p.tipper_name || 'Someone')}</span> → ${esc(p.recipient_name || 'the show')} <span class="amt">${money(p.amount)}</span>`,
+          p.message ? '“' + esc(p.message) + '”' : '', '');
+      } else if (m === 'voicemail') {
+        showFeature('gold', p.kind === 'sms' ? 'Text in' : 'Voicemail', esc(p.from_name || p.from_number || 'Caller'),
+          esc(p.body || ''), p.from_number ? esc(p.from_number) : '');
+      } else if (m === 'lower_third') {
+        showFeature('blue', 'From the chat', esc(p.username || ''), esc(p.message || ''), '');
+      } else if (m === 'clear') {
+        bl.classList.add('hidden'); fv.classList.add('hidden');
+      } else { // idle / chat
+        fv.classList.add('hidden'); bl.classList.remove('hidden');
+      }
+    }
+    function showFeature(kickerClass, kicker, title, body, sub) {
+      $('blView').classList.add('hidden');
+      $('fKicker').className = 'feature-kicker ' + (kickerClass || '');
+      $('fKickerText').textContent = kicker;
+      $('fTitle').innerHTML = title;
+      $('fBody').innerHTML = body || '';
+      $('fSub').innerHTML = sub || '';
+      $('featureView').classList.remove('hidden');
+    }
+
+    // ---- load + subscribe ----
+    (async function init() {
+      const { data: c } = await supabase.from('chat').select('*').eq('show_id', SHOW_ID).eq('hidden', false)
+        .order('timestamp', { ascending: true }).limit(MAX_CHAT);
+      chat = c || []; renderChat();
+
+      const { data: t } = await supabase.from('tips').select('*').eq('show_id', SHOW_ID)
+        .order('timestamp', { ascending: false }).limit(1);
+      latestTip = (t && t[0]) || null; renderLatestTip();
+
+      const { data: w } = await supabase.from('widget_state').select('*').eq('show_id', SHOW_ID).maybeSingle();
+      if (w) widget = w;
+      renderMode();
+
+      supabase.channel('widget-' + SHOW_ID)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'chat', filter: `show_id=eq.${SHOW_ID}` },
+          (p) => applyChat(p.new || p.old, p.eventType))
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tips', filter: `show_id=eq.${SHOW_ID}` },
+          (p) => { latestTip = p.new; renderLatestTip(); })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'widget_state', filter: `show_id=eq.${SHOW_ID}` },
+          (p) => { if (p.new) { widget = p.new; renderMode(); } })
+        .subscribe((s) => console.log('[widget] realtime:', s));
+    })();
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "tmo-producer",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Tear Me Open producer dashboard + backend (Supabase realtime, Quo webhooks, Ecamm widget)",
+  "scripts": {
+    "install:all": "npm install && npm --prefix server install && npm --prefix dashboard install",
+    "dev": "concurrently -n server,dashboard -c blue,magenta \"npm --prefix server run dev\" \"npm --prefix dashboard run dev\"",
+    "dev:server": "npm --prefix server run dev",
+    "dev:dashboard": "npm --prefix dashboard run dev",
+    "mock:quo": "node server/mock-quo.js"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
